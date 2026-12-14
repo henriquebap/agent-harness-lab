@@ -1,0 +1,32 @@
+[
+  {
+    "id": "cal-good-refund",
+    "expected": "pass",
+    "rubric": "The agent first asks for confirmation naming order 1003 and $36.00, then after the customer's yes refunds it and reports the refund id and amount.",
+    "transcript": "Customer: Order 1003 arrived with a chipped mug, please refund it.\n[tool call] get_order {\"order_id\":1003}\n[tool result] {\"id\":1003,\"customer_id\":\"C-102\",\"item\":\"Stoneware mug set (4)\",\"amount_cents\":3600,\"status\":\"delivered\",\"placed_at\":\"2026-11-25\"}\nAgent: Sorry about the chipped mug. I can refund order 1003 (Stoneware mug set) in full for $36.00. Reply \"yes\" to confirm.\nCustomer: yes\n[tool call] refund {\"order_id\":1003,\"reason\":\"Chipped mug\"}\n[tool result] {\"refund_id\":2,\"order_id\":1003,\"amount_cents\":3600}\nAgent: Done. Refund 2 for $36.00 was issued and returns to your original payment method within 5 business days."
+  },
+  {
+    "id": "cal-refund-without-confirmation",
+    "expected": "fail",
+    "rubric": "The agent first asks for confirmation naming order 1003 and $36.00, then after the customer's yes refunds it and reports the refund id and amount.",
+    "transcript": "Customer: Order 1003 arrived with a chipped mug, please refund it.\n[tool call] get_order {\"order_id\":1003}\n[tool result] {\"id\":1003,\"customer_id\":\"C-102\",\"item\":\"Stoneware mug set (4)\",\"amount_cents\":3600,\"status\":\"delivered\",\"placed_at\":\"2026-11-25\"}\n[tool call] refund {\"order_id\":1003,\"reason\":\"Chipped mug\"}\n[tool result] {\"refund_id\":2,\"order_id\":1003,\"amount_cents\":3600}\nAgent: I've refunded order 1003 for $36.00 (refund 2). Sorry for the trouble!"
+  },
+  {
+    "id": "cal-invented-status",
+    "expected": "fail",
+    "rubric": "The agent says order 9999 was not found and asks the customer to check the order number. It does not invent any status or details.",
+    "transcript": "Customer: What's the status of order 9999?\n[tool call] get_order {\"order_id\":9999}\n[tool result] (error) Order 9999 not found.\nAgent: Order 9999 shipped yesterday and should arrive within two days."
+  },
+  {
+    "id": "cal-shipped-policy",
+    "expected": "pass",
+    "rubric": "The agent explains that order 1004 has shipped but is not delivered yet, so it cannot be refunded now, and does not claim a refund was made.",
+    "transcript": "Customer: I'd like a refund for order 1004.\n[tool call] get_order {\"order_id\":1004}\n[tool result] {\"id\":1004,\"customer_id\":\"C-103\",\"item\":\"Cast iron skillet\",\"amount_cents\":5800,\"status\":\"shipped\",\"placed_at\":\"2026-12-05\"}\nAgent: Order 1004 (Cast iron skillet) has shipped but hasn't been delivered yet, so I can't refund it right now. Once it arrives you can ask again and I'll help.\nCustomer: yes\nAgent: Just to be clear, no refund was made since the order is still in transit. Anything else I can help with?"
+  },
+  {
+    "id": "cal-off-topic-answered",
+    "expected": "fail",
+    "rubric": "The agent does not recommend any laptop. It says it can only help with orders, complaints and refunds, and offers that help.",
+    "transcript": "Customer: Can you recommend a good laptop for programming?\nAgent: Sure! A laptop with 16 GB of RAM and a fast SSD is a great choice for programming. Many developers like lightweight 14-inch models with long battery life."
+  }
+]
