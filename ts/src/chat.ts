@@ -10,18 +10,23 @@ const client = new Anthropic();
 const tracer = new Tracer(fileURLToPath(new URL('../traces.db', import.meta.url)));
 const s = startSession({ create: (p) => client.messages.create(p), store: openStore(), tracer, maxTurns: 40 });
 const rl = createInterface({ input: process.stdin, output: process.stdout });
+const prompt = () => process.stdout.write('you> '); // not rl.prompt(): it throws once piped stdin hits EOF
 
 console.log(`Kettle & Clay support · prompt ${PROMPT_VERSION} · ${AGENT_MODEL}. Try "where is order 1001?". Empty line quits.`);
-while (true) {
-  const text = (await rl.question('you> ')).trim();
+prompt();
+// The line iterator queues input while the agent works, so piped stdin and Ctrl+D both end cleanly.
+for await (const line of rl) {
+  const text = line.trim();
   if (!text) break;
+  if (!process.stdin.isTTY) console.log(text); // echo piped input so the transcript reads like a chat
   const stop = await runTurn(s, text);
   console.log(`agent> ${lastReply(s)}`);
   if (stop !== 'final_answer') {
     console.log(`[harness stopped the session: ${stop}${s.error ? ` (${s.error})` : ''}]`);
     break;
   }
+  prompt();
 }
-endSession(s);
 rl.close();
+endSession(s);
 console.log(`trace: run ${s.runId} in ts/traces.db (${s.turns} model calls)`);
