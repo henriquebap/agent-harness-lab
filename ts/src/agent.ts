@@ -11,7 +11,7 @@ const TOOL_DEFS = JSON.parse(TOOLS_JSON) as Anthropic.Tool[];
 
 // The version is the prompt itself: change system.md or tools.json and the eval reports a new version.
 export const PROMPT_VERSION = 'v' + createHash('sha256').update(SYSTEM_PROMPT + TOOLS_JSON).digest('hex').slice(0, 7);
-export const AGENT_MODEL = process.env.AGENT_MODEL ?? 'claude-fable-5-2';
+export const AGENT_MODEL = process.env.AGENT_MODEL ?? 'claude-sonnet-5-5';
 export const MAX_TURNS = 8; // model calls per session
 const REFUND_BLOCKED =
   'Refund blocked by the harness: the customer has not confirmed. Ask a confirmation question naming the order, ' +

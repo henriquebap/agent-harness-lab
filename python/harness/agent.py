@@ -17,7 +17,7 @@ TOOL_DEFS = json.loads(TOOLS_JSON)
 
 # The version is the prompt itself: change system.md or tools.json and the eval reports a new version.
 PROMPT_VERSION = "v" + hashlib.sha256((SYSTEM_PROMPT + TOOLS_JSON).encode()).hexdigest()[:7]
-AGENT_MODEL = os.environ.get("AGENT_MODEL", "claude-fable-5-2")
+AGENT_MODEL = os.environ.get("AGENT_MODEL", "claude-sonnet-5-5")
 MAX_TURNS = 8  # model calls per session
 REFUND_BLOCKED = (
     "Refund blocked by the harness: the customer has not confirmed. Ask a confirmation question naming the order, "

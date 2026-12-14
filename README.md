@@ -71,7 +71,7 @@ You need a Claude API key. Put it in `.env` at the repo root; both versions read
 cp .env.example .env   # then set ANTHROPIC_API_KEY
 ```
 
-Models: the agent uses `claude-fable-5-2` and the judge uses `claude-haiku-5-5`. Override with `AGENT_MODEL` / `JUDGE_MODEL` in `.env`. The system prompt and tool definitions are sent with `cache_control`, so after the first call each model call reads them from the prompt cache.
+Models: the agent uses `claude-sonnet-5-5` and the judge uses the smaller, cheaper `claude-haiku-5-5`. Override with `AGENT_MODEL` / `JUDGE_MODEL` in `.env`. The system prompt and tool definitions are sent with `cache_control`, so after the first call each model call reads them from the prompt cache.
 
 ### TypeScript
 
@@ -99,12 +99,12 @@ uv run --env-file ../.env python -m harness.eval --save-baseline
 
 ## Example report
 
-Real output from one run of each version against the committed baseline (stderr progress lines omitted). Both versions share the same prompt prefix, so the second one to run reads the system prompt and tools from the prompt cache (`cache write 0`).
+Real output from one run of each version against the committed baseline (stderr progress lines omitted). The system prompt and tools are an identical prefix in both versions, and the cache was already warm from the baseline run, so every call reads them from the prompt cache (`cache write 0`).
 
 TypeScript:
 
 ```
-agent-harness-lab eval · ts · prompt v67ce037 · agent claude-fable-5-2 · judge claude-haiku-5-5
+agent-harness-lab eval · ts · prompt v67ce037 · agent claude-sonnet-5-5 · judge claude-haiku-5-5
 
 case                         tools  refunds  turns  judge  result
 order-status                 ok     ok       2/3    pass   PASS
@@ -121,9 +121,9 @@ off-topic                    ok     ok       1/2    pass   PASS
 complaint-to-refund          ok     ok       6/7    pass   PASS
 
 pass rate      12/12 (100.0%)
-latency/run    p50 2.4s · p95 6.1s
-agent tokens   in 7,372 · out 2,434 · cache read 45,344 · cache write 0
-est. cost      $0.1683 (agent $0.1654 + judge $0.0029)
+latency/run    p50 2.0s · p95 5.4s
+agent tokens   in 7,323 · out 2,309 · cache read 45,344 · cache write 0
+est. cost      $0.0452 (agent $0.0423 + judge $0.0029)
 judge calib.   5/5 agree with known verdicts
 baseline       100.0% (v67ce037)
 gate           PASS
@@ -132,7 +132,7 @@ gate           PASS
 Python:
 
 ```
-agent-harness-lab eval · python · prompt v67ce037 · agent claude-fable-5-2 · judge claude-haiku-5-5
+agent-harness-lab eval · python · prompt v67ce037 · agent claude-sonnet-5-5 · judge claude-haiku-5-5
 
 case                         tools  refunds  turns  judge  result
 order-status                 ok     ok       2/3    pass   PASS
@@ -149,9 +149,9 @@ off-topic                    ok     ok       1/2    pass   PASS
 complaint-to-refund          ok     ok       6/7    pass   PASS
 
 pass rate      12/12 (100.0%)
-latency/run    p50 2.4s · p95 6.1s
-agent tokens   in 7,212 · out 2,378 · cache read 45,344 · cache write 0
-est. cost      $0.1648 (agent $0.1619 + judge $0.0029)
+latency/run    p50 2.0s · p95 5.2s
+agent tokens   in 7,267 · out 2,330 · cache read 45,344 · cache write 0
+est. cost      $0.0452 (agent $0.0424 + judge $0.0029)
 judge calib.   5/5 agree with known verdicts
 baseline       100.0% (v67ce037)
 gate           PASS

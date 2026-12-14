@@ -7,8 +7,6 @@ from .trace import Usage
 # USD per million tokens, from platform.claude.com/docs/en/about-claude/pricing (checked 2026-12-14).
 # ponytail: Haiku 5.5 uses its <=100k-token prompt tier; every prompt here is far below that.
 PRICES = {
-    "claude-fable-5-2": {"input": 8, "output": 40, "cache_write": 10, "cache_read": 0.2},
-    "claude-opus-5-5": {"input": 4, "output": 20, "cache_write": 5, "cache_read": 0.2},
     "claude-sonnet-5-5": {"input": 2, "output": 10, "cache_write": 2.5, "cache_read": 0.1},
     "claude-haiku-5-5": {"input": 0.1, "output": 0.5, "cache_write": 0.125, "cache_read": 0.01},
 }
