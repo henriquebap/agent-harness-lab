@@ -196,3 +196,7 @@ Kept small on purpose; most are marked with a `ponytail:` comment in the code, n
 ## Credit
 
 Inspired by [this video on agent harnesses, loop engineering and LLM ops](https://youtu.be/GrNbuWWJYiI). This repo is an independent example and is not affiliated with the video or its author; the domain, code and data here are original.
+
+## License
+
+[MIT](LICENSE)
