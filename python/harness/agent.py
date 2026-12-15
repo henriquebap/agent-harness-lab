@@ -1,15 +1,17 @@
-"""The harness: a hand-written tool loop with end-loop guardrails and tracing."""
+"""The harness: a hand-written tool loop with end-loop guardrails, memory and tracing."""
 import hashlib
 import json
 import os
-import re
 import sqlite3
 import time
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable
 
-from .tools import read_shared, run_tool
-from .trace import Tracer, Usage, now_iso, usage_of
+from .guardrails import REFUND_ALREADY_USED, REFUND_BLOCKED, confirmed_order
+from .memory import remember
+from .shared import read_shared
+from .tools import ToolResult, run_tool
+from .trace import Span, Tracer, Usage, usage_of
 
 SYSTEM_PROMPT = read_shared("prompt/system.md")
 TOOLS_JSON = read_shared("prompt/tools.json")
@@ -19,14 +21,6 @@ TOOL_DEFS = json.loads(TOOLS_JSON)
 PROMPT_VERSION = "v" + hashlib.sha256((SYSTEM_PROMPT + TOOLS_JSON).encode()).hexdigest()[:7]
 AGENT_MODEL = os.environ.get("AGENT_MODEL", "claude-sonnet-5-5")
 MAX_TURNS = 8  # model calls per session
-REFUND_BLOCKED = (
-    "Refund blocked by the harness: the customer has not confirmed. Ask a confirmation question naming the order, "
-    'item and amount, and wait for an explicit "yes".'
-)
-REFUND_ALREADY_USED = (
-    "Refund blocked by the harness: this confirmation was already used by an earlier refund attempt. "
-    "Ask the customer to confirm again."
-)
 
 CreateMessage = Callable[..., Awaitable[Any]]  # AsyncAnthropic().messages.create, or a mock
 
@@ -40,7 +34,6 @@ class Session:
     store: sqlite3.Connection
     tracer: Tracer
     messages: list = field(default_factory=list)
-    human_turns: int = 0
     turns: int = 0
     tools_called: list = field(default_factory=list)
     usage: Usage = field(default_factory=Usage)
@@ -56,28 +49,13 @@ def start_session(create, store, tracer, case_id=None, model=None, max_turns=MAX
     return Session(run_id, model, max_turns, create, store, tracer)
 
 
-# Guardrail: an explicit yes, sent in reply to the agent (never in the opening message).
-# ponytail: does not check that the yes answers a question about *this* order; upgrade by recording the
-# order the agent proposed to refund and matching it against the refund call.
-# The whole message must be the yes ("yes", "Yes, please.", "sim"): "yes, but not 1003" or "confirmed earlier" is not.
-YES = re.compile(r"^\s*(yes|yep|yeah|y|sim|confirm|confirmed)(\s*,?\s*(please|do it|go ahead))?\s*[.!]*\s*$", re.I)
-
-
-def is_confirmation(human_turn: int, text: str) -> bool:
-    return human_turn > 1 and YES.fullmatch(text) is not None
-
-
-def _ms_since(t0: float) -> float:
-    return (time.perf_counter() - t0) * 1000
-
-
 async def run_turn(s: Session, text: str) -> str:
     """One customer message in, loop until a final answer or a guardrail stops it.
 
     ponytail: the session is mutated in place; it is the loop's state and nothing else holds it.
     """
-    s.human_turns += 1
-    confirmed = is_confirmation(s.human_turns, text)
+    # The order this message confirms a refund for, if any: one yes buys one refund attempt of that order.
+    refundable = confirmed_order(s.store, question=last_reply(s), answer=text)
     refund_attempted = False
     s.messages.append({"role": "user", "content": text})
 
@@ -85,57 +63,52 @@ async def run_turn(s: Session, text: str) -> str:
         if s.turns >= s.max_turns:
             return _stop(s, "max_turns")
 
-        started_at, t0 = now_iso(), time.perf_counter()
         try:
-            res = await s.create(
-                model=s.model,
-                max_tokens=1024,
-                # Prompt caching: tools + system prompt are the stable prefix of every call.
-                system=[{"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}}],
-                tools=TOOL_DEFS,
-                messages=s.messages,
-            )
+            with s.tracer.span(s.run_id, "model", s.model, input=s.messages[-1]) as call:
+                res = await s.create(
+                    model=s.model,
+                    max_tokens=1024,
+                    # Prompt caching: tools + system prompt are the stable prefix of every call.
+                    system=[{"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}}],
+                    tools=TOOL_DEFS,
+                    messages=s.messages,
+                )
+                content = [b.model_dump(exclude_none=True) for b in res.content]
+                call.output, call.usage = content, usage_of(res.usage)
         except Exception as err:  # noqa: BLE001 - any API failure ends the run, traced, never silently
             s.error = f"{type(err).__name__}: {err}"
-            s.tracer.span(s.run_id, kind="model", name=s.model, started_at=started_at,
-                          latency_ms=_ms_since(t0), error=s.error)
             return _stop(s, "error")
 
         s.turns += 1
-        usage = usage_of(res.usage)
-        s.usage = s.usage + usage
-        content = [b.model_dump(exclude_none=True) for b in res.content]
-        model_span = s.tracer.span(s.run_id, kind="model", name=res.model, started_at=started_at,
-                                   latency_ms=_ms_since(t0), usage=usage, input=s.messages[-1], output=content)
+        s.usage = s.usage + call.usage
         s.messages.append({"role": "assistant", "content": content})
 
         if res.stop_reason != "tool_use":
             return _stop(s, "final_answer" if res.stop_reason == "end_turn" else f"model_{res.stop_reason}")
 
         results = []
-        for block in content:
-            if block["type"] != "tool_use":
-                continue
-            # One yes buys at most one refund attempt.
-            blocked = REFUND_BLOCKED if not confirmed else REFUND_ALREADY_USED if refund_attempted else None
-            results.append(_call_tool(s, block, model_span, blocked))
+        for block in (b for b in content if b["type"] == "tool_use"):
+            blocked = None
             if block["name"] == "refund":
-                refund_attempted = True
+                if refundable is None or block["input"].get("order_id") != refundable:
+                    blocked = REFUND_BLOCKED
+                elif refund_attempted:
+                    blocked = REFUND_ALREADY_USED
+                else:
+                    refund_attempted = True
+            results.append(_call_tool(s, block, call, blocked))
         s.messages.append({"role": "user", "content": results})
 
 
-def _call_tool(s: Session, block: dict, parent_id: int, refund_blocked: str | None) -> dict:
-    started_at = now_iso()
-    if block["name"] == "refund" and refund_blocked:
-        s.tracer.span(s.run_id, parent_id=parent_id, kind="guardrail", name="refund_needs_confirmation",
-                      started_at=started_at, latency_ms=0, input=block["input"])
-        return {"type": "tool_result", "tool_use_id": block["id"], "content": refund_blocked, "is_error": True}
-    t0 = time.perf_counter()
-    result = run_tool(s.store, block["name"], block["input"])
-    s.tools_called.append(block["name"])
-    s.tracer.span(s.run_id, parent_id=parent_id, kind="tool", name=block["name"], started_at=started_at,
-                  latency_ms=_ms_since(t0), input=block["input"], output=result.content,
-                  error=result.content if result.is_error else None)
+def _call_tool(s: Session, block: dict, parent: Span, blocked: str | None) -> dict:
+    """Run one tool, or hand the guardrail's reason back to the model as a tool error."""
+    kind, name = ("guardrail", "refund_needs_confirmation") if blocked else ("tool", block["name"])
+    with s.tracer.span(s.run_id, kind, name, parent=parent, input=block["input"]) as sp:
+        result = ToolResult(blocked, True) if blocked else run_tool(s.store, block["name"], block["input"])
+        sp.output = result.content
+        sp.error = result.content if result.is_error and not blocked else None
+    if not blocked:
+        s.tools_called.append(block["name"])
     return {"type": "tool_result", "tool_use_id": block["id"], "content": result.content, "is_error": result.is_error}
 
 
@@ -145,9 +118,10 @@ def _stop(s: Session, reason: str) -> str:
 
 
 def end_session(s: Session) -> Session:
-    s.latency_ms = _ms_since(s.started_at)
+    s.latency_ms = (time.perf_counter() - s.started_at) * 1000
     s.tracer.end_run(s.run_id, stop_reason=s.stop_reason or "error", turns=s.turns, usage=s.usage,
                      latency_ms=s.latency_ms)
+    remember(s.store, s.messages, last_reply(s))
     return s
 
 

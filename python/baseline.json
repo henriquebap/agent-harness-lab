@@ -1,4 +1,9 @@
 {
-  "passRate": 1.0,
-  "version": "v67ce037"
+  "version": "va2982bf",
+  "runs": 3,
+  "score": {
+    "pass_rate": 1.0,
+    "cost_per_chat": 0.004574858333333333,
+    "p50_s": 3.2211443330161273
+  }
 }

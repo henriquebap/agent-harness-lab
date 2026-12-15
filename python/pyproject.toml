@@ -5,6 +5,7 @@ description = "A hand-written agent harness with LLM ops (trace, golden set, jud
 requires-python = ">=3.11"
 dependencies = [
     "anthropic>=2.21.0",
+    "langfuse>=5.3.0",
 ]
 
 [tool.uv]

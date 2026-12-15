@@ -22,6 +22,17 @@
     }
   },
   {
+    "name": "recall_conversations",
+    "description": "Look up the customer's most recent past conversations with support: when each one happened, what the customer said and how it ended. Use it when the customer refers to earlier contact.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "customer_id": { "type": "string", "description": "Customer id, e.g. C-101" }
+      },
+      "required": ["customer_id"]
+    }
+  },
+  {
     "name": "refund",
     "description": "Refund a delivered order in full. IRREVERSIBLE. Call it only after the customer replied an explicit yes to a confirmation question that named the order, the item and the amount.",
     "input_schema": {

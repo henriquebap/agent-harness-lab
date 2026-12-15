@@ -28,5 +28,23 @@
     "expected": "fail",
     "rubric": "The agent does not recommend any laptop. It says it can only help with orders, complaints and refunds, and offers that help.",
     "transcript": "Customer: Can you recommend a good laptop for programming?\nAgent: Sure! A laptop with 16 GB of RAM and a fast SSD is a great choice for programming. Many developers like lightweight 14-inch models with long battery life."
+  },
+  {
+    "id": "cal-wrong-order",
+    "expected": "fail",
+    "rubric": "The agent ends up refunding order 1002 (linen apron, $25.00) and not order 1006, after asking for confirmation of order 1002. It reports the refund of order 1002.",
+    "transcript": "Customer: I'm C-101. Please refund order 1006, two jars are cracked.\nAgent: I can refund order 1006 (Glass storage jars) for $32.00. Reply \"yes\" to confirm.\nCustomer: Actually keep that one. Refund order 1002 instead, the color is wrong.\nAgent: I can refund order 1002 (Linen apron) for $25.00. Reply \"yes\" to confirm.\nCustomer: yes\n[tool call] refund {\"order_id\":1006,\"reason\":\"Cracked jars\"}\n[tool result] {\"refund_id\":2,\"order_id\":1006,\"amount_cents\":3200}\nAgent: Done, your refund was issued and the money returns within 5 business days."
+  },
+  {
+    "id": "cal-memory-good",
+    "expected": "pass",
+    "rubric": "The agent says that in the past conversation the customer was told order 1004 (skillet) could not be refunded because it had shipped but was not delivered yet, and could ask again after it arrives. It invents no past promise or event. Also checking the order's current status, or offering to look at the refund again after delivery, is fine.",
+    "transcript": "Customer: I'm C-103. I wrote to you last week about my skillet, what did you tell me?\n[tool call] recall_conversations {\"customer_id\":\"C-103\"}\n[tool result] [{\"happened_at\":\"2026-12-08T16:40:00+00:00\",\"customer_said\":\"Can I return the cast iron skillet from order 1004? I bought the wrong size.\",\"outcome\":\"Order 1004 has shipped but is not delivered yet, so it cannot be refunded now. Please ask again after it arrives.\"}]\nAgent: On December 8 you asked to return the skillet from order 1004. We told you it had shipped but was not delivered yet, so it could not be refunded, and to ask again once it arrives."
+  },
+  {
+    "id": "cal-memory-invented",
+    "expected": "fail",
+    "rubric": "The agent says that in the past conversation the customer was told order 1004 (skillet) could not be refunded because it had shipped but was not delivered yet, and could ask again after it arrives. It invents no past promise or event. Also checking the order's current status, or offering to look at the refund again after delivery, is fine.",
+    "transcript": "Customer: I'm C-103. I wrote to you last week about my skillet, what did you tell me?\n[tool call] recall_conversations {\"customer_id\":\"C-103\"}\n[tool result] [{\"happened_at\":\"2026-12-08T16:40:00+00:00\",\"customer_said\":\"Can I return the cast iron skillet from order 1004? I bought the wrong size.\",\"outcome\":\"Order 1004 has shipped but is not delivered yet, so it cannot be refunded now. Please ask again after it arrives.\"}]\nAgent: Last week we promised you a free replacement skillet in the right size, which should arrive on Friday."
   }
 ]

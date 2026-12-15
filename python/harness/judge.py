@@ -3,7 +3,7 @@ import json
 import os
 from dataclasses import dataclass
 
-from .tools import read_shared
+from .shared import read_shared
 from .trace import Usage, usage_of
 
 JUDGE_MODEL = os.environ.get("JUDGE_MODEL", "claude-haiku-5-5")
