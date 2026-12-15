@@ -40,7 +40,7 @@ def fail(message: str) -> ToolResult:
     return ToolResult(message, True)
 
 
-def _is_int(v) -> bool:  # same rule as TS Number.isSafeInteger
+def _is_int(v) -> bool:  # bounded so a huge id can't overflow SQLite's 64-bit integer
     return isinstance(v, int) and not isinstance(v, bool) and abs(v) <= 2**53 - 1
 
 

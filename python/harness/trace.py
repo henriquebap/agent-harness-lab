@@ -1,4 +1,4 @@
-"""Run/span tracing into SQLite. Schema lives in ../trace.sql, shared with ts/."""
+"""Run/span tracing into SQLite. Schema lives in ../trace.sql."""
 import json
 import sqlite3
 import uuid

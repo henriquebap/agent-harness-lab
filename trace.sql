@@ -1,4 +1,4 @@
--- Trace schema shared by ts/ and python/. One run = one session (a golden case or a chat).
+-- Trace schema. One run = one session (a golden case or a chat).
 -- Spans form a tree: tool and guardrail spans point at the model call that requested them.
 CREATE TABLE IF NOT EXISTS runs (
   id                 TEXT PRIMARY KEY,
